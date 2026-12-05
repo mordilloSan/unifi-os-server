@@ -3,6 +3,8 @@ name: Build and push unifi-os-server image
 on:
   release:
     types: [published]
+  # release.yml starts it for the tag it creates (run on a tag ref, the tags below come out as for a release)
+  workflow_dispatch:
   push:
     branches-ignore:
       - main
