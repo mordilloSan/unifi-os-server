@@ -9,13 +9,21 @@ ENV PRODUCT_NAME="UniFi OS Server"
 
 STOPSIGNAL SIGRTMIN+3
 
-COPY uos-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-console-journal.py uos-failure-dump.sh /root/
+RUN ["systemctl", "mask", "getty.target", "getty@.service", "serial-getty@.service", "console-getty.service", "container-getty@.service"]
+
+COPY uos-entrypoint.sh /root/uos-entrypoint.sh
+
+RUN ["chmod", "+x", "/root/uos-entrypoint.sh"]
+ENTRYPOINT ["/root/uos-entrypoint.sh"]
+
+# This fork's layer. Above is upstream's Dockerfile with only FROM and LABEL changed; keep this
+# fork's changes below so make sync-upstream merges cleanly.
+COPY uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-console-journal.py uos-failure-dump.sh /root/
 COPY uos-console-journal.service uos-journal-pump@.service /etc/systemd/system/
 
-RUN ["chmod", "+x", "/root/uos-entrypoint.sh", "/root/uos-healthcheck.sh", "/root/uos-journal-pump.sh", "/root/uos-console-journal.py", "/root/uos-failure-dump.sh"]
-# Application logs go into the journal; with tty: true the journal is streamed to docker logs. No login prompt.
-RUN systemctl enable uos-console-journal.service uos-journal-pump@unifi-core.service uos-journal-pump@unifi.service uos-journal-pump@postgres.service \
-    && systemctl mask console-getty.service
+RUN ["chmod", "+x", "/root/uos-fork-entrypoint.sh", "/root/uos-healthcheck.sh", "/root/uos-journal-pump.sh", "/root/uos-console-journal.py", "/root/uos-failure-dump.sh"]
+# Application logs go into the journal; with tty: true the journal is streamed to docker logs.
+RUN systemctl enable uos-console-journal.service uos-journal-pump@unifi-core.service uos-journal-pump@unifi.service uos-journal-pump@postgres.service
 # When one of the main services fails, copy the output of that run to docker logs (ExecStopPost hook)
 RUN for u in unifi-core unifi mongodb postgresql@ rabbitmq-server nginx; do \
         mkdir -p /etc/systemd/system/$u.service.d \
@@ -28,5 +36,7 @@ RUN for u in unifi-core unifi mongodb postgresql@ rabbitmq-server nginx; do \
 RUN sed -i 's|host\.docker\.internal:11002|127.0.0.1:11002|g' /etc/default/unifi-core_advanced* \
     && grep -q '127.0.0.1:11002' /etc/default/unifi-core_advanced
 
-ENTRYPOINT ["/root/uos-entrypoint.sh"]
+# Replaces upstream's ENTRYPOINT above (the last one wins): uos-fork-entrypoint.sh runs first and
+# execs upstream's /root/uos-entrypoint.sh. Upstream's line stays so their edits around it merge.
+ENTRYPOINT ["/root/uos-fork-entrypoint.sh"]
 HEALTHCHECK --interval=60s --timeout=15s --start-period=5m --retries=3 CMD ["/root/uos-healthcheck.sh"]

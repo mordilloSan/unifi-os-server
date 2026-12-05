@@ -151,4 +151,4 @@ The entrypoint fixes the ownership of the MongoDB, PostgreSQL, RabbitMQ and UniF
 
 This project is licensed under the [GNU Affero General Public License v3.0](LICENSE). It is based on [lemker/unifi-os-server](https://github.com/lemker/unifi-os-server) and has been modified by Miguel Mariz since September 2026; the commit history lists every change. Modifications copyright (C) 2026 Miguel Mariz.
 
-UniFi OS Server itself is proprietary software owned by Ubiquiti Inc. and is subject to its own license terms.
+This project is not affiliated with, endorsed by, or supported by Ubiquiti Inc. UniFi, the UniFi logo, and UniFi OS are trademarks of Ubiquiti Inc. and are used here only to identify the software this project runs. UniFi OS Server itself is proprietary software owned by Ubiquiti Inc. and is subject to its own license terms.

@@ -4,11 +4,12 @@ VOLUMES = persistent var-log data srv var-lib-unifi var-lib-mongodb etc-rabbitmq
 # Last healthcheck result as one systemd-style line: [  OK  ] or [FAILED]
 export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32m  OK  \u001b[0m]" else "[\u001b[31mFAILED\u001b[0m]" end) + " healthcheck: " + (.Log[-1].Output | rtrimstr("\n") | rtrimstr(" "))
 
-.PHONY: lint test clean distclean
+.PHONY: lint test clean distclean sync-upstream
 
+# uos-entrypoint.sh is upstream's file, kept as they ship it: shellcheck it, but don't reformat it.
 lint:
-	shellcheck -S warning uos-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
-	shfmt -d uos-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
+	shellcheck -S warning uos-entrypoint.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
+	shfmt -d uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	python3 -c "compile(open('uos-console-journal.py').read(), 'uos-console-journal.py', 'exec')"
 	$(COMPOSE) config -q
 
@@ -33,3 +34,19 @@ clean:
 
 distclean: clean
 	docker run --rm -v $(CURDIR)/.test-data:/mnt busybox rm -rf $(addprefix /mnt/,$(VOLUMES))
+
+# Merge lemker/unifi-os-server at REF (a release tag or main) without committing, then drop what this
+# fork does not carry: upstream's workflows and Renovate config (this repo has its own CI and
+# Dependabot), the Home Assistant app and the Kubernetes manifests. Expect conflicts in the
+# Dockerfile FROM line, README.md and docker-compose.yaml: keep this fork's side, take upstream's
+# changes that apply. Check with make lint and make test, then commit.
+UPSTREAM      = https://github.com/lemker/unifi-os-server
+UPSTREAM_DROP = .github/workflows/*.yaml renovate.json repository.yaml ha-app kubernetes
+
+sync-upstream:
+	$(if $(REF),,$(error usage: make sync-upstream REF=<upstream tag or branch>))
+	git fetch $(UPSTREAM) $(REF)
+# no-renames: otherwise git pairs upstream's .yaml workflows with this repo's .yml ones and edits them
+	-git merge --no-commit --no-ff -X no-renames FETCH_HEAD
+	git rm -rqf --ignore-unmatch -- $(UPSTREAM_DROP)
+	git status --short
