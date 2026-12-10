@@ -39,9 +39,10 @@ NOISE_RE = re.compile("|".join([
 QUIET = LEVEL not in ("info", "debug", "6", "7")
 
 # Level word at the start of a message, "word:" in any case or an UPPERCASE word:
-# unifi-core "warn: ...", Network app "<thread> WARN  logger - ...", PostgreSQL "[pid] LOG:  ...".
+# unifi-core "warn: ...", Network app "<thread> WARN  logger - ...", PostgreSQL "[pid] LOG:  ..." or,
+# from client sessions, "[pid] user@db ERROR:  ...".
 # Anything else takes its level from the journal priority.
-LEVEL_RE = re.compile(r"^(?P<prefix><[^>]+> |\[\d+\] )?(?:(?P<colon>[A-Za-z]+):|(?P<upper>[A-Z]+))\s+")
+LEVEL_RE = re.compile(r"^(?P<prefix><[^>]+> |\[\d+\] (?:\S+@\S+ )?)?(?:(?P<colon>[A-Za-z]+):|(?P<upper>[A-Z]+))\s+")
 LEVELS = {"debug": "DEBUG", "info": "INFO", "log": "INFO", "notice": "INFO",
           "warn": "WARN", "warning": "WARN",
           "error": "ERROR", "err": "ERROR", "fatal": "ERROR", "panic": "ERROR", "crit": "ERROR"}

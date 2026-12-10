@@ -31,7 +31,7 @@ fix_owner() {
     [ -d "$1" ] || return 0
     local n
     n=$(find "$1" ! \( -user "${2%:*}" -group "${2#*:}" \) -exec chown -h "$2" {} + -print | wc -l)
-    [ "$n" -gt 0 ] && log WARN "Fixed ownership of $n entries under $1 -> $2"
+    [ "$n" -gt 0 ] && log INFO "Fixed ownership of $n entries under $1 -> $2"
 }
 fix_owner /var/lib/mongodb mongodb:mongodb
 fix_owner /var/log/mongodb mongodb:mongodb
@@ -50,7 +50,7 @@ fix_owner /var/log/unifi_package-identity-update ucs-update:ucs-update
 # PostgreSQL refuses to start unless its data dir is 0700
 for d in /data/postgresql/*/*/data; do
     if [ -d "$d" ] && [ "$(stat -c %a "$d")" != 700 ]; then
-        chmod 700 "$d" && log WARN "Fixed mode of $d -> 700"
+        chmod 700 "$d" && log INFO "Fixed mode of $d -> 700"
     fi
 done
 
