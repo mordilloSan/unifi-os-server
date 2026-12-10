@@ -8,6 +8,7 @@ services:
     tty: true # systemd boot status ([ OK ] / Failed to start) shows up in docker logs
     network_mode: host
     cgroup: host
+    pids_limit: 65536
     cap_add:
       - NET_RAW
       - NET_ADMIN

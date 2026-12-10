@@ -8,7 +8,7 @@ export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32
 
 # uos-entrypoint.sh is upstream's file, kept as they ship it: shellcheck it, but don't reformat it.
 lint:
-	shellcheck -S warning uos-entrypoint.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
+	shellcheck -S warning uos-entrypoint.sh uos-patch-ui.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	shfmt -d uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	python3 -c "compile(open('uos-console-journal.py').read(), 'uos-console-journal.py', 'exec')"
 	$(COMPOSE) config -q

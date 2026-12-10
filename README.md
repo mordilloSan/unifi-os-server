@@ -58,14 +58,13 @@ Overrides your detected hardware platform. Accepted values are: `synology`.
 | Protocol | Port | Direction | Usage |
 |----|----|----|----|
 | TCP | 11443 | Ingress | UniFi OS Server GUI/API |
-| TCP | 5005 | Ingress | RTP (Real-time Transport Protocol) control protocol |
 | TCP | 9543 | Ingress | UniFi Identity Hub |
 | TCP | 6789 | Ingress | UniFi mobile speed test |
 | TCP | 8080 | Ingress | Device and application communication |
 | TCP | 8444 | Ingress | Secure Portal for Hotspot |
 | UDP | 3478 | Both | STUN for device adoption and communication *(also required for Remote Management)* |
 | UDP | 5514 | Ingress | Remote syslog capture |
-| UDP | 10003 | Ingress | Device discovery during adoption |
+| UDP | 10001 | Ingress | Device discovery during adoption |
 | TCP | 28082 | Ingress | Device support files download |
 | TCP | 5671 | Ingress | AQMPS |
 | TCP | 8880 | Ingress | Hotspot portal redirection (HTTP) |
@@ -102,7 +101,7 @@ Both work because the discovery client, which UniFi's installer runs on the host
 
 [docker-compose.host.yaml](docker-compose.host.yaml) has no network to configure, but read this first:
 
-- The container opens its ports directly on the host: 80 and 443 for the UI, then 5005, 5671, 6789, 8080, 8444, 8880 to 8882, 9543, 11084, 28082, 3478/udp, 5514/udp, 10001/udp and 10003/udp, plus whatever the installed applications add. Anything else on the host using one of those has to move. `docker exec unifi-os-server ss -tulnp` lists what is open.
+- The container opens its ports directly on the host: 80 and 443 for the UI, then 5671, 6789, 8080, 8444, 8880 to 8882, 9543, 11084, 28082, 3478/udp, 5514/udp, 10001/udp and 10002/udp, plus whatever the installed applications add. Anything else on the host using one of those has to move. `docker exec unifi-os-server ss -tulnp` lists what is open.
 - Services bound to `127.0.0.1` inside the container, PostgreSQL 5432, MongoDB 27117, RabbitMQ 5672, epmd 4369 and the discovery client 11002, now bind the host's loopback. They stay unreachable from the LAN, but they collide with a PostgreSQL or MongoDB already running on the host. snmpd listens on all interfaces on 161/udp with the community `public`, read-only, system group only; in host mode that is reachable from your LAN unless you firewall it.
 - `ports:` and `hostname:` are not usable in this mode, which is why the file has neither.
 - `UOS_SYSTEM_IP` is the host's address.
@@ -119,7 +118,7 @@ The `uosserver` image is UniFi's, extracted from the installation binary. The `u
 
 ## Does automatic device discovery work?
 
-Yes, with either compose file, because both put the container on your LAN. See [Networking](#networking). If you run the container on Docker's default bridge with published ports instead, devices have to be told where the controller is: `set-inform` (see `UOS_SYSTEM_IP`), DHCP option 43, or a DNS record named `unifi` pointing at the host, since devices try `http://unifi:8080/inform` on their own.
+Yes, with either compose file, because both put the container on your LAN. See [Networking](#networking). If you run the container on Docker's default bridge with published ports instead, publish `10001:10002/udp`: the image forwards the announcements devices broadcast to the discovery client, so they show up for adoption. The console's own scans still stop at Docker's NAT, so a device that does not show up has to be told where the controller is: `set-inform` (see `UOS_SYSTEM_IP`), DHCP option 43, or a DNS record named `unifi` pointing at the host, since devices try `http://unifi:8080/inform` on their own.
 
 ## Which errors at startup are normal?
 
