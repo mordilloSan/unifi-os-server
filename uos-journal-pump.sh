@@ -17,8 +17,10 @@ case $1 in
         ;;
     postgres)
         files=(/var/log/postgresql/postgresql-14-main.log)
+        # [pid], then user@db on lines from client sessions
+        p='^\[[0-9]*\] \([^ ]*@[^ ]* \)\?'
         strip='s/^[0-9-]* [0-9:.]* [A-Z]* //'
-        levels='s/^\[[0-9]*\] \(ERROR\|FATAL\|PANIC\):/<3>&/;s/^\[[0-9]*\] WARNING:/<4>&/;s/^\[[0-9]*\] NOTICE:/<5>&/;s/^\[[0-9]*\] \(LOG\|DETAIL\|HINT\|STATEMENT\|INFO\):/<6>&/'
+        levels="s/$p\\(ERROR\\|FATAL\\|PANIC\\):/<3>&/;s/${p}WARNING:/<4>&/;s/${p}NOTICE:/<5>&/;s/$p\\(LOG\\|DETAIL\\|HINT\\|STATEMENT\\|INFO\\):/<6>&/"
         ;;
     *)
         echo "unknown log source: $1" >&2
@@ -29,7 +31,8 @@ esac
 # omitted"), the "Error: message" line Node prints under each logged error (it repeats the
 # message), and unifi-core errors without a [module] tag, which come from system.log and are
 # already in errors.log with the tag.
-tail -q -F -n0 "${files[@]}" | sed -u \
+# tail's own messages (file missing on a first boot, rotated, appeared) are not application logs.
+tail -q -F -n0 "${files[@]}" 2> /dev/null | sed -u \
     -e "$strip" \
     -e '/^[[:space:]]\+at /d' \
     -e '/^[[:space:]]*\.\.\. [0-9]\+ .*\(omitted\|more\)$/d' \

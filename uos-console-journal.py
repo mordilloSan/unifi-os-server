@@ -29,6 +29,8 @@ if LEVEL not in ("emerg", "alert", "crit", "err", "warning", "notice", "info", "
 # journal and the log files keep them.
 NOISE_RE = re.compile("|".join([
     r": Consumed [0-9.]+m?s CPU time\.?$",                          # systemd bookkeeping
+    r"drop-ins of postgresql@\S+ changed on disk",                  # UniFi's cluster setup, starts fine
+    r"role \"unifi-core\" already exists$",                         # UniFi's setup recreates it each start
     r"initialization took [0-9]+ms$",                                # Spring Boot startup timing
     r"Application degradation: .* not supported$",                  # hardware monitoring, absent here
     r"MessageBox: Invalid token$",                                   # stale token, reconnects 10 s later
@@ -39,9 +41,10 @@ NOISE_RE = re.compile("|".join([
 QUIET = LEVEL not in ("info", "debug", "6", "7")
 
 # Level word at the start of a message, "word:" in any case or an UPPERCASE word:
-# unifi-core "warn: ...", Network app "<thread> WARN  logger - ...", PostgreSQL "[pid] LOG:  ...".
+# unifi-core "warn: ...", Network app "<thread> WARN  logger - ...", PostgreSQL "[pid] LOG:  ..." or,
+# from client sessions, "[pid] user@db ERROR:  ...".
 # Anything else takes its level from the journal priority.
-LEVEL_RE = re.compile(r"^(?P<prefix><[^>]+> |\[\d+\] )?(?:(?P<colon>[A-Za-z]+):|(?P<upper>[A-Z]+))\s+")
+LEVEL_RE = re.compile(r"^(?P<prefix><[^>]+> |\[\d+\] (?:\S+@\S+ )?)?(?:(?P<colon>[A-Za-z]+):|(?P<upper>[A-Z]+))\s+")
 LEVELS = {"debug": "DEBUG", "info": "INFO", "log": "INFO", "notice": "INFO",
           "warn": "WARN", "warning": "WARN",
           "error": "ERROR", "err": "ERROR", "fatal": "ERROR", "panic": "ERROR", "crit": "ERROR"}

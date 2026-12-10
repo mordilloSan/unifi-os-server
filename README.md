@@ -58,14 +58,13 @@ Overrides your detected hardware platform. Accepted values are: `synology`.
 | Protocol | Port | Direction | Usage |
 |----|----|----|----|
 | TCP | 11443 | Ingress | UniFi OS Server GUI/API |
-| TCP | 5005 | Ingress | RTP (Real-time Transport Protocol) control protocol |
 | TCP | 9543 | Ingress | UniFi Identity Hub |
 | TCP | 6789 | Ingress | UniFi mobile speed test |
 | TCP | 8080 | Ingress | Device and application communication |
 | TCP | 8444 | Ingress | Secure Portal for Hotspot |
 | UDP | 3478 | Both | STUN for device adoption and communication *(also required for Remote Management)* |
 | UDP | 5514 | Ingress | Remote syslog capture |
-| UDP | 10003 | Ingress | Device discovery during adoption |
+| UDP | 10001 | Ingress | Device discovery during adoption |
 | TCP | 28082 | Ingress | Device support files download |
 | TCP | 5671 | Ingress | AQMPS |
 | TCP | 8880 | Ingress | Hotspot portal redirection (HTTP) |
@@ -102,7 +101,7 @@ Both work because the discovery client, which UniFi's installer runs on the host
 
 [docker-compose.host.yaml](docker-compose.host.yaml) has no network to configure, but read this first:
 
-- The container opens its ports directly on the host: 80 and 443 for the UI, then 5005, 5671, 6789, 8080, 8444, 8880 to 8882, 9543, 11084, 28082, 3478/udp, 5514/udp, 10001/udp and 10003/udp, plus whatever the installed applications add. Anything else on the host using one of those has to move. `docker exec unifi-os-server ss -tulnp` lists what is open.
+- The container opens its ports directly on the host: 80 and 443 for the UI, then 5671, 6789, 8080, 8444, 8880 to 8882, 9543, 11084, 28082, 3478/udp, 5514/udp, 10001/udp and 10002/udp, plus whatever the installed applications add. Anything else on the host using one of those has to move. `docker exec unifi-os-server ss -tulnp` lists what is open.
 - Services bound to `127.0.0.1` inside the container, PostgreSQL 5432, MongoDB 27117, RabbitMQ 5672, epmd 4369 and the discovery client 11002, now bind the host's loopback. They stay unreachable from the LAN, but they collide with a PostgreSQL or MongoDB already running on the host. snmpd listens on all interfaces on 161/udp with the community `public`, read-only, system group only; in host mode that is reachable from your LAN unless you firewall it.
 - `ports:` and `hostname:` are not usable in this mode, which is why the file has neither.
 - `UOS_SYSTEM_IP` is the host's address.
@@ -119,7 +118,7 @@ The `uosserver` image is UniFi's, extracted from the installation binary. The `u
 
 ## Does automatic device discovery work?
 
-Yes, with either compose file, because both put the container on your LAN. See [Networking](#networking). If you run the container on Docker's default bridge with published ports instead, devices have to be told where the controller is: `set-inform` (see `UOS_SYSTEM_IP`), DHCP option 43, or a DNS record named `unifi` pointing at the host, since devices try `http://unifi:8080/inform` on their own.
+Yes, with either compose file, because both put the container on your LAN. See [Networking](#networking). If you run the container on Docker's default bridge with published ports instead, publish `10001:10002/udp`: the image forwards the announcements devices broadcast to the discovery client, so they show up for adoption. The console's own scans still stop at Docker's NAT, so a device that does not show up has to be told where the controller is: `set-inform` (see `UOS_SYSTEM_IP`), DHCP option 43, or a DNS record named `unifi` pointing at the host, since devices try `http://unifi:8080/inform` on their own.
 
 ## Which errors at startup are normal?
 
@@ -128,8 +127,11 @@ Every boot logs a few errors that come from UniFi's own components and fix thems
 - *Hidden.* `MessageBox: Invalid token` from unifi-core, and `Connection to MessageBox closed` from the Network application. The Network application reconnects with a stale token from the previous boot, is refused, and subscribes again 10 seconds later.
 - *Hidden.* `Failed to retrieve anonymous network application ID` from unifi-core, after six retries. An internal call for the diagnostics ID that fails on every boot; nothing waits on it.
 - *Hidden.* `Cannot publish s2s-vpn-sites request - sites list is empty`, the `Application degradation` warnings and the `component[...] initialization took` warnings from the Network application. SD-WAN sites you do not have, hardware monitoring that does not exist in a container, and Spring Boot's startup timing.
+- *Hidden.* `The unit file, source configuration file or drop-ins of postgresql@14-main.service changed on disk`, and the same for `postgresql@14-apps.service`, from systemd. UniFi's setup enables and starts the two PostgreSQL clusters without reloading systemd; both start normally.
+- *Hidden.* `role "unifi-core" already exists` from postgres, on starts after the first. UniFi's setup creates the role again without checking for it.
+- On the first start of an empty volume only: `database "…" does not exist` from postgres, once for each application database just before it is created, and one `duplicate key value violates unique constraint "leveldb_key_idx"` a few minutes in; `Valid keystore is missing or invalid` and `failed to read … model_lifecycles.json` from the Network application, which then creates both files.
 - Until the site is set up: `Country Code is not configured` and `Cannot notify listeners on saving 'apgroup' document` from the Network application. They stop once the site has its settings.
-- Until the console is linked to a UniFi account: `Remote access is disabled` from unifi-core and `Cannot send sdwan-get-last-configs-to-apply HTTP Cloud Event` from the Network application. The SD-WAN task asks unifi-core to reach the cloud, which it cannot without remote access.
+- Until the console is linked to a UniFi account: `UniFi-Core Cloud status changed: deviceId=null, enabled=false` from the Network application at startup, then `Remote access is disabled` from unifi-core with `Cannot send sdwan-get-last-configs-to-apply HTTP Cloud Event` and `Flux error dropped` from the Network application. The SD-WAN task asks unifi-core to reach the cloud, which it cannot without remote access.
 
 ## Why does the container need specific settings for cgroup and tmpfs?
 
@@ -137,7 +139,7 @@ The underlying structure of UniFi OS Server runs every component as systemd serv
 
 ## Why is the container unhealthy?
 
-The UniFi OS (`system.log`, `errors.log`), Network application (`server.log`) and PostgreSQL logs are copied into the journal under the identifiers `unifi-core`, `unifi` and `postgres`, so `docker exec unifi-os-server journalctl -f -t unifi` works. With `tty: true` (see [docker-compose.yaml](docker-compose.yaml)) `docker logs` shows the systemd boot status followed by the journal at notice level and up: warnings and errors of those applications plus systemd state changes, as `2026-09-24T08:15:54 [ WARN ] unifi-core: Failed to fetch network interfaces`. `UOS_LOG_LEVEL=info` adds everything the applications log; the other `UOS_LOG_*` variables switch the time, the source and the colors off. The `logging` section of the compose file caps that at three 10 MB files. When one of the main services exits with an error, the output of that run is copied to `docker logs` right after systemd's `Failed to start` line. The healthcheck reports failed systemd units, whether UniFi OS answers on `/api/ping` and the state of the main services:
+The UniFi OS (`system.log`, `errors.log`), Network application (`server.log`) and PostgreSQL logs are copied into the journal under the identifiers `unifi-core`, `unifi` and `postgres`, so `docker exec unifi-os-server journalctl -f -t unifi` works. With `tty: true` (see [docker-compose.yaml](docker-compose.yaml)) `docker logs` shows the systemd boot status followed by the journal at notice level and up: warnings and errors of those applications plus systemd state changes, as `2026-09-24T08:15:54 [ WARN ] unifi-core: Failed to fetch network interfaces`. `UOS_LOG_LEVEL=info` adds everything the applications log; the other `UOS_LOG_*` variables switch the time, the source and the colors off. The `logging` section of the compose file caps that at three 10 MB files. When one of the main services exits with an error, the output of that run is copied to `docker logs` right after systemd's `Failed to start` line. The container is healthy when UniFi OS answers on `/api/ping`, no systemd unit has failed, the main services, the Network application included, are all active and the boot has finished (`sysready.target`). The healthcheck says which of those is not the case:
 
 ```bash
 docker inspect --format '{{json .State.Health.Log}}' unifi-os-server | jq -r '.[-1].Output'
@@ -145,7 +147,7 @@ docker inspect --format '{{json .State.Health.Log}}' unifi-os-server | jq -r '.[
 
 ## The services fail with permission errors on my volumes
 
-The entrypoint fixes the ownership of the MongoDB, PostgreSQL, RabbitMQ and UniFi agent directories on every start and logs what it changed, so restart the container and check `docker logs`.
+The entrypoint fixes the ownership of the Network application, PostgreSQL, RabbitMQ and UniFi agent directories on every start and logs what it changed, so restart the container and check `docker logs`.
 
 # License
 

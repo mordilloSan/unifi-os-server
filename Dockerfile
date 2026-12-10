@@ -1,9 +1,9 @@
-FROM ghcr.io/mordillosan/uosserver:c9603dec9010-multiarch
+FROM ghcr.io/mordillosan/uosserver:afd1c817e292-multiarch
 
 LABEL org.opencontainers.image.source="https://github.com/mordilloSan/unifi-os-server"
 
 ENV container="docker"
-ENV APP_VERSION="5.1.42"
+ENV APP_VERSION="6.0.24"
 ENV APP_MODEL="UOSSERVER"
 ENV PRODUCT_NAME="UniFi OS Server"
 
@@ -11,9 +11,13 @@ STOPSIGNAL SIGRTMIN+3
 
 RUN ["systemctl", "mask", "getty.target", "getty@.service", "serial-getty@.service", "console-getty.service", "container-getty@.service"]
 
+COPY uos-patch-ui.sh /tmp/uos-patch-ui.sh
+RUN ["bash", "-c", "bash /tmp/uos-patch-ui.sh && rm /tmp/uos-patch-ui.sh"]
+
+COPY uos-discovery-forwarder.pl /usr/local/sbin/uos-discovery-forwarder
 COPY uos-entrypoint.sh /root/uos-entrypoint.sh
 
-RUN ["chmod", "+x", "/root/uos-entrypoint.sh"]
+RUN ["chmod", "+x", "/usr/local/sbin/uos-discovery-forwarder", "/root/uos-entrypoint.sh"]
 ENTRYPOINT ["/root/uos-entrypoint.sh"]
 
 # This fork's layer. Above is upstream's Dockerfile with only FROM and LABEL changed; keep this
@@ -25,7 +29,7 @@ RUN ["chmod", "+x", "/root/uos-fork-entrypoint.sh", "/root/uos-healthcheck.sh", 
 # Application logs go into the journal; with tty: true the journal is streamed to docker logs.
 RUN systemctl enable uos-console-journal.service uos-journal-pump@unifi-core.service uos-journal-pump@unifi.service uos-journal-pump@postgres.service
 # When one of the main services fails, copy the output of that run to docker logs (ExecStopPost hook)
-RUN for u in unifi-core unifi mongodb postgresql@ rabbitmq-server nginx; do \
+RUN for u in unifi-core unifi unifi-mongodb postgresql@ rabbitmq-server nginx; do \
         mkdir -p /etc/systemd/system/$u.service.d \
         && printf '[Service]\nExecStopPost=+/root/uos-failure-dump.sh %%n\n' > /etc/systemd/system/$u.service.d/uos-failure-dump.conf; \
     done
