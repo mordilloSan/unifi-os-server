@@ -145,7 +145,7 @@ docker inspect --format '{{json .State.Health.Log}}' unifi-os-server | jq -r '.[
 
 ## The services fail with permission errors on my volumes
 
-The entrypoint fixes the ownership of the PostgreSQL, RabbitMQ and UniFi agent directories on every start and logs what it changed, so restart the container and check `docker logs`.
+The entrypoint fixes the ownership of the Network application, PostgreSQL, RabbitMQ and UniFi agent directories on every start and logs what it changed, so restart the container and check `docker logs`.
 
 # License
 

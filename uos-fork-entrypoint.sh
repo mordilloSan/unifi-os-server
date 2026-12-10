@@ -32,6 +32,7 @@ fix_owner() {
     n=$(find "$1" ! \( -user "${2%:*}" -group "${2#*:}" \) -exec chown -h "$2" {} + -print | wc -l)
     [ "$n" -gt 0 ] && log INFO "Fixed ownership of $n entries under $1 -> $2"
 }
+fix_owner /data/unifi unifi:unifi
 fix_owner /var/log/rabbitmq rabbitmq:rabbitmq
 fix_owner /data/postgresql postgres:postgres
 fix_owner /data/uid uid:uid
