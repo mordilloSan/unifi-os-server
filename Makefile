@@ -4,8 +4,9 @@ NAME    = uos-test
 DOCKER  = $(shell docker info > /dev/null 2>&1 && echo docker || echo sudo docker)
 COMPOSE = compose -p $(NAME) -f docker-compose.yaml -f docker-compose.test.yaml
 VOLUMES = persistent var-log data srv var-lib-unifi var-lib-mongodb etc-rabbitmq-ssl
-# Last healthcheck result, systemd style: an [  OK  ] or [FAILED] line, then one indented line per item
-export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32m  OK  \u001b[0m]" else "[\u001b[31mFAILED\u001b[0m]" end) + " healthcheck:\n" + (.Log[-1].Output | rtrimstr("\n") | split("\n") | map("         " + .) | join("\n"))
+# Last healthcheck result: a summary line, then the check's own [  OK  ] / [FAILED] line per item, in
+# color. Lines end in CR LF: sudo keeps the terminal in raw mode while docker logs runs.
+export HEALTH_JQ = .[0].State.Health | [(if .Status == "healthy" then "[  OK  ]" else "[FAILED]" end) + " healthcheck: " + .Status] + (.Log[-1].Output | rtrimstr("\n") | split("\n")) | map(sub("^\\[  OK  \\]"; "[\u001b[32m  OK  \u001b[0m]") | sub("^\\[FAILED\\]"; "[\u001b[31mFAILED\u001b[0m]")) | join("\r\n") + "\r"
 
 .PHONY: help lint test clean distclean sync-upstream
 
