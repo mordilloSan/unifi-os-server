@@ -4,7 +4,7 @@
 rc=0
 
 states=""
-for u in unifi-core nginx postgresql@14-main mongodb rabbitmq-server unifi; do
+for u in unifi-core nginx postgresql@14-main unifi-mongodb rabbitmq-server unifi; do
     state=$(systemctl is-active "$u" 2> /dev/null)
     states+="$u=${state:-unknown} "
 done

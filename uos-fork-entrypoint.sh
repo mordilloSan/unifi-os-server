@@ -21,7 +21,6 @@ log() {
 
 # /var/log is a volume: make sure the per-service log dirs exist with the right owner
 install -d -o nginx -g nginx /var/log/nginx
-install -d -o mongodb -g mongodb /var/log/mongodb
 [ "$APP_MODEL" == "UOSSERVER" ] && install -d -o rabbitmq -g rabbitmq /var/log/rabbitmq
 
 # Volume contents are often created or restored with the wrong owner (host user, podman
@@ -33,8 +32,6 @@ fix_owner() {
     n=$(find "$1" ! \( -user "${2%:*}" -group "${2#*:}" \) -exec chown -h "$2" {} + -print | wc -l)
     [ "$n" -gt 0 ] && log INFO "Fixed ownership of $n entries under $1 -> $2"
 }
-fix_owner /var/lib/mongodb mongodb:mongodb
-fix_owner /var/log/mongodb mongodb:mongodb
 fix_owner /var/log/rabbitmq rabbitmq:rabbitmq
 fix_owner /data/postgresql postgres:postgres
 fix_owner /data/uid uid:uid

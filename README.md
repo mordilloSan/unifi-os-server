@@ -127,8 +127,9 @@ Every boot logs a few errors that come from UniFi's own components and fix thems
 - *Hidden.* `MessageBox: Invalid token` from unifi-core, and `Connection to MessageBox closed` from the Network application. The Network application reconnects with a stale token from the previous boot, is refused, and subscribes again 10 seconds later.
 - *Hidden.* `Failed to retrieve anonymous network application ID` from unifi-core, after six retries. An internal call for the diagnostics ID that fails on every boot; nothing waits on it.
 - *Hidden.* `Cannot publish s2s-vpn-sites request - sites list is empty`, the `Application degradation` warnings and the `component[...] initialization took` warnings from the Network application. SD-WAN sites you do not have, hardware monitoring that does not exist in a container, and Spring Boot's startup timing.
+- On the first start of an empty volume only: `database "…" does not exist` from postgres, once for each application database just before it is created, and `Valid keystore is missing or invalid` and `failed to read … model_lifecycles.json` from the Network application, which then creates both files.
 - Until the site is set up: `Country Code is not configured` and `Cannot notify listeners on saving 'apgroup' document` from the Network application. They stop once the site has its settings.
-- Until the console is linked to a UniFi account: `Remote access is disabled` from unifi-core and `Cannot send sdwan-get-last-configs-to-apply HTTP Cloud Event` from the Network application. The SD-WAN task asks unifi-core to reach the cloud, which it cannot without remote access.
+- Until the console is linked to a UniFi account: `UniFi-Core Cloud status changed: deviceId=null, enabled=false` from the Network application at startup, then `Remote access is disabled` from unifi-core with `Cannot send sdwan-get-last-configs-to-apply HTTP Cloud Event` and `Flux error dropped` from the Network application. The SD-WAN task asks unifi-core to reach the cloud, which it cannot without remote access.
 
 ## Why does the container need specific settings for cgroup and tmpfs?
 
@@ -144,7 +145,7 @@ docker inspect --format '{{json .State.Health.Log}}' unifi-os-server | jq -r '.[
 
 ## The services fail with permission errors on my volumes
 
-The entrypoint fixes the ownership of the MongoDB, PostgreSQL, RabbitMQ and UniFi agent directories on every start and logs what it changed, so restart the container and check `docker logs`.
+The entrypoint fixes the ownership of the PostgreSQL, RabbitMQ and UniFi agent directories on every start and logs what it changed, so restart the container and check `docker logs`.
 
 # License
 

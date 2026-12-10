@@ -29,7 +29,7 @@ RUN ["chmod", "+x", "/root/uos-fork-entrypoint.sh", "/root/uos-healthcheck.sh", 
 # Application logs go into the journal; with tty: true the journal is streamed to docker logs.
 RUN systemctl enable uos-console-journal.service uos-journal-pump@unifi-core.service uos-journal-pump@unifi.service uos-journal-pump@postgres.service
 # When one of the main services fails, copy the output of that run to docker logs (ExecStopPost hook)
-RUN for u in unifi-core unifi mongodb postgresql@ rabbitmq-server nginx; do \
+RUN for u in unifi-core unifi unifi-mongodb postgresql@ rabbitmq-server nginx; do \
         mkdir -p /etc/systemd/system/$u.service.d \
         && printf '[Service]\nExecStopPost=+/root/uos-failure-dump.sh %%n\n' > /etc/systemd/system/$u.service.d/uos-failure-dump.conf; \
     done
