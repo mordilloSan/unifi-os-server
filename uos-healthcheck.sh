@@ -1,12 +1,14 @@
 #!/bin/bash
-# Docker healthcheck: unhealthy if UniFi OS does not answer on /api/ping or a systemd unit has
-# failed, and say which. Read it with: docker inspect --format '{{json .State.Health}}' <container>
+# Docker healthcheck: unhealthy if UniFi OS does not answer on /api/ping, one of the main units is
+# not active (the Network application still starting counts) or any systemd unit has failed, and
+# say which. Read it with: docker inspect --format '{{json .State.Health}}' <container>
 rc=0
 
 states=""
 for u in unifi-core nginx postgresql@14-main unifi-mongodb rabbitmq-server unifi; do
     state=$(systemctl is-active "$u" 2> /dev/null)
     states+="$u=${state:-unknown} "
+    [ "$state" = active ] || rc=1
 done
 
 failed=$(systemctl list-units --state=failed --plain --no-legend 2> /dev/null | awk '{print $1}' | paste -sd' ')
