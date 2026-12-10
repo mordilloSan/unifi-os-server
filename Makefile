@@ -4,10 +4,13 @@ VOLUMES = persistent var-log data srv var-lib-unifi var-lib-mongodb etc-rabbitmq
 # Last healthcheck result as one systemd-style line: [  OK  ] or [FAILED]
 export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32m  OK  \u001b[0m]" else "[\u001b[31mFAILED\u001b[0m]" end) + " healthcheck: " + (.Log[-1].Output | rtrimstr("\n") | rtrimstr(" "))
 
-.PHONY: lint test clean distclean sync-upstream
+.PHONY: help lint test clean distclean sync-upstream
+
+help: ## List the targets
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 # uos-entrypoint.sh is upstream's file, kept as they ship it: shellcheck it, but don't reformat it.
-lint:
+lint: ## Lint the scripts and validate the compose config
 	shellcheck -S warning uos-entrypoint.sh uos-patch-ui.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	shfmt -d uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	python3 -c "compile(open('uos-console-journal.py').read(), 'uos-console-journal.py', 'exec')"
@@ -16,7 +19,7 @@ lint:
 # Build, boot on ./.test-data (created as your user, so the ownership fix has work to do) and follow
 # docker logs until Ctrl+C. The healthcheck result is printed into the stream once it settles.
 # The containers keep running afterwards: make clean stops them.
-test:
+test: ## Build, boot on ./.test-data and follow the logs until Ctrl+C
 	mkdir -p $(addprefix .test-data/,$(VOLUMES))
 	$(COMPOSE) up -d --build
 	@echo "--- docker logs, live; healthcheck result follows once it settles (start-period is 5m); Ctrl+C to stop ---"
@@ -29,10 +32,10 @@ test:
 
 # Remove the test container and its network. distclean also wipes ./.test-data, whose files are
 # root-owned, so the rm runs in a container.
-clean:
+clean: ## Remove the test container and its network
 	$(COMPOSE) down
 
-distclean: clean
+distclean: clean ## clean, then wipe ./.test-data
 	docker run --rm -v $(CURDIR)/.test-data:/mnt busybox rm -rf $(addprefix /mnt/,$(VOLUMES))
 
 # Merge lemker/unifi-os-server at REF (a release tag or main) without committing, then drop what this
@@ -43,7 +46,7 @@ distclean: clean
 UPSTREAM      = https://github.com/lemker/unifi-os-server
 UPSTREAM_DROP = .github/workflows/*.yaml renovate.json repository.yaml ha-app kubernetes
 
-sync-upstream:
+sync-upstream: ## Merge lemker upstream at REF=<tag or branch>, without committing
 	$(if $(REF),,$(error usage: make sync-upstream REF=<upstream tag or branch>))
 	git fetch $(UPSTREAM) $(REF)
 # no-renames: otherwise git pairs upstream's .yaml workflows with this repo's .yml ones and edits them
