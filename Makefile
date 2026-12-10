@@ -1,5 +1,8 @@
 NAME    = uos-test
-COMPOSE = docker compose -p $(NAME) -f docker-compose.yaml -f docker-compose.test.yaml
+# Docker needs root unless you are in the docker group: sudo then asks for your password. Only docker
+# runs as root; make, mkdir and jq stay yours.
+DOCKER  = $(shell docker info > /dev/null 2>&1 && echo docker || echo sudo docker)
+COMPOSE = compose -p $(NAME) -f docker-compose.yaml -f docker-compose.test.yaml
 VOLUMES = persistent var-log data srv var-lib-unifi var-lib-mongodb etc-rabbitmq-ssl
 # Last healthcheck result as one systemd-style line: [  OK  ] or [FAILED]
 export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32m  OK  \u001b[0m]" else "[\u001b[31mFAILED\u001b[0m]" end) + " healthcheck: " + (.Log[-1].Output | rtrimstr("\n") | rtrimstr(" "))
@@ -14,29 +17,31 @@ lint: ## Lint the scripts and validate the compose config
 	shellcheck -S warning uos-entrypoint.sh uos-patch-ui.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	shfmt -d uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
 	python3 -c "compile(open('uos-console-journal.py').read(), 'uos-console-journal.py', 'exec')"
-	$(COMPOSE) config -q
+	docker $(COMPOSE) config -q
 
 # Build, boot on ./.test-data (created as your user, so the ownership fix has work to do) and follow
 # docker logs until Ctrl+C. The healthcheck result is printed into the stream once it settles.
 # The containers keep running afterwards: make clean stops them.
+# shortcut: a build longer than sudo's password cache (15 min) makes the watcher and docker logs ask
+# for the password at once, run make test again if that happens.
 test: ## Build, boot on ./.test-data and follow the logs until Ctrl+C
 	mkdir -p $(addprefix .test-data/,$(VOLUMES))
-	$(COMPOSE) up -d --build
+	$(DOCKER) $(COMPOSE) up -d --build
 	@echo "--- docker logs, live; healthcheck result follows once it settles (start-period is 5m); Ctrl+C to stop ---"
 	@( for i in $$(seq 1 120); do \
-		[ "$$(docker inspect -f '{{.State.Health.Status}}' $(NAME))" = starting ] || break; \
+		[ "$$($(DOCKER) inspect -f '{{.State.Health.Status}}' $(NAME))" = starting ] || break; \
 		sleep 5; \
-	done; docker inspect $(NAME) | jq -r "$$HEALTH_JQ" ) & watch=$$!; \
+	done; $(DOCKER) inspect $(NAME) | jq -r "$$HEALTH_JQ" ) & watch=$$!; \
 	trap 'kill $$watch 2>/dev/null' EXIT INT TERM; \
-	docker logs -f $(NAME)
+	$(DOCKER) logs -f $(NAME)
 
 # Remove the test container and its network. distclean also wipes ./.test-data, whose files are
 # root-owned, so the rm runs in a container.
 clean: ## Remove the test container and its network
-	$(COMPOSE) down
+	$(DOCKER) $(COMPOSE) down
 
 distclean: clean ## clean, then wipe ./.test-data
-	docker run --rm -v $(CURDIR)/.test-data:/mnt busybox rm -rf $(addprefix /mnt/,$(VOLUMES))
+	$(DOCKER) run --rm -v $(CURDIR)/.test-data:/mnt busybox rm -rf $(addprefix /mnt/,$(VOLUMES))
 
 # Merge lemker/unifi-os-server at REF (a release tag or main) without committing, then drop what this
 # fork does not carry: upstream's workflows and Renovate config (this repo has its own CI and
