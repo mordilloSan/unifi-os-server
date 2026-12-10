@@ -4,11 +4,13 @@ NAME    = uos-test
 DOCKER  = $(shell docker info > /dev/null 2>&1 && echo docker || echo sudo docker)
 COMPOSE = compose -p $(NAME) -f docker-compose.yaml -f docker-compose.test.yaml
 VOLUMES = persistent var-log data srv var-lib-unifi var-lib-mongodb etc-rabbitmq-ssl
+# The last 5.x release, which make test-migration upgrades from
+V5_IMAGE = ghcr.io/mordillosan/unifi-os-server:v5.1.42-8
 # Last healthcheck result: a summary line, then the check's own [  OK  ] / [FAILED] line per item, in
 # color. Lines end in CR LF: sudo keeps the terminal in raw mode while docker logs runs.
 export HEALTH_JQ = .[0].State.Health | [(if .Status == "healthy" then "[  OK  ]" else "[FAILED]" end) + " healthcheck: " + .Status] + (.Log[-1].Output | rtrimstr("\n") | split("\n")) | map(sub("^\\[  OK  \\]"; "[\u001b[32m  OK  \u001b[0m]") | sub("^\\[FAILED\\]"; "[\u001b[31mFAILED\u001b[0m]")) | join("\r\n") + "\r"
 
-.PHONY: help lint test clean distclean sync-upstream
+.PHONY: help lint test test-migration clean distclean sync-upstream
 
 help: ## List the targets
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -35,6 +37,23 @@ test: ## Build, boot on ./.test-data and follow the logs until Ctrl+C
 	done; $(DOCKER) inspect $(NAME) | jq -r "$$HEALTH_JQ" ) & watch=$$!; \
 	trap 'kill $$watch 2>/dev/null' EXIT INT TERM; \
 	$(DOCKER) logs -f $(NAME)
+
+# The v5 to v6 upgrade: wipe ./.test-data, boot the last 5.x release on it until its boot has finished,
+# check that it left Network data in the old place, then make test on that data. The log of the
+# second boot must show "UniFi Network data moved!" and "Migrated to Debian 13!" before systemd starts.
+test-migration: distclean ## Wipe ./.test-data, boot v5 on it, then make test on that data
+	mkdir -p $(addprefix .test-data/,$(VOLUMES))
+	$(DOCKER) pull $(V5_IMAGE)
+	$(DOCKER) tag $(V5_IMAGE) unifi-os-server:test
+	$(DOCKER) $(COMPOSE) up -d --no-build
+	@echo "--- waiting for the v5 boot to finish (up to 10 minutes) ---"
+	@for i in $$(seq 1 120); do \
+		$(DOCKER) exec $(NAME) systemctl is-active --quiet sysready.target 2> /dev/null && break; \
+		sleep 5; \
+	done; \
+	[ -d .test-data/var-lib-unifi/db ] || { echo "v5 left no Network data in .test-data/var-lib-unifi, nothing to migrate" >&2; exit 1; }
+	$(DOCKER) $(COMPOSE) down
+	$(MAKE) test
 
 # Remove the test container and its network. distclean also wipes ./.test-data, whose files are
 # root-owned, so the rm runs in a container.
