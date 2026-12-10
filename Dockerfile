@@ -1,9 +1,9 @@
-FROM ghcr.io/mordillosan/uosserver:c9603dec9010-multiarch
+FROM ghcr.io/mordillosan/uosserver:afd1c817e292-multiarch
 
 LABEL org.opencontainers.image.source="https://github.com/mordilloSan/unifi-os-server"
 
 ENV container="docker"
-ENV APP_VERSION="5.1.42"
+ENV APP_VERSION="6.0.24"
 ENV APP_MODEL="UOSSERVER"
 ENV PRODUCT_NAME="UniFi OS Server"
 
