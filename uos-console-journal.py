@@ -29,6 +29,8 @@ if LEVEL not in ("emerg", "alert", "crit", "err", "warning", "notice", "info", "
 # journal and the log files keep them.
 NOISE_RE = re.compile("|".join([
     r": Consumed [0-9.]+m?s CPU time\.?$",                          # systemd bookkeeping
+    r"drop-ins of postgresql@\S+ changed on disk",                  # UniFi's cluster setup, starts fine
+    r"role \"unifi-core\" already exists$",                        # UniFi's setup recreates it each start
     r"initialization took [0-9]+ms$",                                # Spring Boot startup timing
     r"Application degradation: .* not supported$",                  # hardware monitoring, absent here
     r"MessageBox: Invalid token$",                                   # stale token, reconnects 10 s later

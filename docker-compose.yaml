@@ -34,6 +34,8 @@ services:
       - /path/to/unifi-os-server/var-log:/var/log
       - /path/to/unifi-os-server/data:/data
       - /path/to/unifi-os-server/srv:/srv
+      # The next two are only needed to upgrade a 5.x volume. Remove them once the log says
+      # "/var/lib/unifi is no longer used, its mount can be removed".
       - /path/to/unifi-os-server/var-lib-unifi:/var/lib/unifi
       - /path/to/unifi-os-server/var-lib-mongodb:/var/lib/mongodb
       - /path/to/unifi-os-server/etc-rabbitmq-ssl:/etc/rabbitmq/ssl
