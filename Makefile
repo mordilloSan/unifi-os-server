@@ -4,8 +4,8 @@ NAME    = uos-test
 DOCKER  = $(shell docker info > /dev/null 2>&1 && echo docker || echo sudo docker)
 COMPOSE = compose -p $(NAME) -f docker-compose.yaml -f docker-compose.test.yaml
 VOLUMES = persistent var-log data srv var-lib-unifi var-lib-mongodb etc-rabbitmq-ssl
-# Last healthcheck result as one systemd-style line: [  OK  ] or [FAILED]
-export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32m  OK  \u001b[0m]" else "[\u001b[31mFAILED\u001b[0m]" end) + " healthcheck: " + (.Log[-1].Output | rtrimstr("\n") | rtrimstr(" "))
+# Last healthcheck result, systemd style: an [  OK  ] or [FAILED] line, then one indented line per item
+export HEALTH_JQ = .[0].State.Health | (if .Status == "healthy" then "[\u001b[32m  OK  \u001b[0m]" else "[\u001b[31mFAILED\u001b[0m]" end) + " healthcheck:\n" + (.Log[-1].Output | rtrimstr("\n") | split("\n") | map("         " + .) | join("\n"))
 
 .PHONY: help lint test clean distclean sync-upstream
 
