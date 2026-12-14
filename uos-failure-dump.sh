@@ -17,7 +17,12 @@ else
     line+=$'[\e[31mERROR \e[0m]'
 fi
 [[ ${UOS_LOG_SOURCE,,} =~ ^(false|0|no|off)$ ]] || line+=" systemd:"
-{
-    echo "$line $1 failed ($SERVICE_RESULT, $EXIT_CODE $EXIT_STATUS), output of that run:"
-    journalctl --quiet --no-pager --output=cat "_SYSTEMD_INVOCATION_ID=$INVOCATION_ID" | tail -n 30 | sed 's/^/    /'
-} > /dev/console
+# EXIT_CODE and EXIT_STATUS describe the main process; both are empty when a step before it failed
+how="$SERVICE_RESULT${EXIT_CODE:+, $EXIT_CODE $EXIT_STATUS}"
+[ -n "$EXIT_CODE" ] || how+=", before its main process started"
+output=$(journalctl --quiet --no-pager --output=cat "_SYSTEMD_INVOCATION_ID=$INVOCATION_ID" | tail -n 30 | sed 's/^/    /')
+if [ -n "$output" ]; then
+    printf '%s\n%s\n' "$line $1 failed ($how), output of that run:" "$output"
+else
+    echo "$line $1 failed ($how), that run logged nothing"
+fi > /dev/console

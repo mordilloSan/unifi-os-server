@@ -7,6 +7,7 @@ services:
     image: ghcr.io/mordillosan/unifi-os-server:latest
     container_name: unifi-os-server
     tty: true # systemd boot status ([ OK ] / Failed to start) shows up in docker logs
+    stop_grace_period: 1m # a clean stop takes up to 10 s, most of it RabbitMQ; Docker's default kills at 10 s
     networks:
       lan:
         ipv4_address: 192.168.1.67 # <- a free address on your LAN, outside the DHCP pool
