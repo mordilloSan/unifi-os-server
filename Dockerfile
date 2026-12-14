@@ -33,6 +33,9 @@ RUN for u in unifi-core unifi unifi-mongodb postgresql@ rabbitmq-server nginx; d
         mkdir -p /etc/systemd/system/$u.service.d \
         && printf '[Service]\nExecStopPost=+/root/uos-failure-dump.sh %%n\n' > /etc/systemd/system/$u.service.d/uos-failure-dump.conf; \
     done
+# Its stop job waits 20 s for the poweroff/reboot hooks of a real console. A container stop is
+# halt.target, which starts neither, so the wait only got the container killed at Docker's 10 s.
+RUN systemctl mask shutdown-hooks-holder.service
 # UniFi's own install runs uos-discovery-client on the host and points unifi-core at it through
 # host.docker.internal. Here the client runs inside the container, on 127.0.0.1:11002, so point
 # unifi-core there (this is what the app's default.yaml already says). grep fails the build if
