@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Stream the journal to the console, which is docker logs when tty: true is set, systemd style:
 
-    2026-09-24T08:15:54 [ WARN ] unifi-core: Failed to fetch network interfaces
+    [ WARN ] unifi-core: Failed to fetch network interfaces
 
-Set UOS_LOG_TIMESTAMP, UOS_LOG_SOURCE or UOS_LOG_COLOR to false to drop a part. UOS_LOG_LEVEL is the
+Set UOS_LOG_TIMESTAMP to true to put the time in front (off by default, Docker records the time of
+every line: docker logs -t), UOS_LOG_SOURCE or UOS_LOG_COLOR to false to drop a part. UOS_LOG_LEVEL is the
 lowest journal priority shown, notice by default: warnings, errors and systemd state changes; info
 adds everything the applications log. Only the daemon facility (systemd and unit output) is read, so
 the sudo/cron/pam audit lines stay out.
@@ -16,11 +17,11 @@ import subprocess
 from datetime import datetime
 
 
-def enabled(name):
-    return os.environ.get(name, "true").lower() not in ("false", "0", "no", "off")
+def enabled(name, default="true"):
+    return (os.environ.get(name) or default).lower() not in ("false", "0", "no", "off")
 
 
-TIMESTAMP, SOURCE, COLOR = enabled("UOS_LOG_TIMESTAMP"), enabled("UOS_LOG_SOURCE"), enabled("UOS_LOG_COLOR")
+TIMESTAMP, SOURCE, COLOR = enabled("UOS_LOG_TIMESTAMP", "false"), enabled("UOS_LOG_SOURCE"), enabled("UOS_LOG_COLOR")
 LEVEL = os.environ.get("UOS_LOG_LEVEL", "notice").lower()
 if LEVEL not in ("emerg", "alert", "crit", "err", "warning", "notice", "info", "debug", *"01234567"):
     LEVEL = "notice"
