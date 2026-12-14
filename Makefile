@@ -17,8 +17,8 @@ help: ## List the targets
 
 # uos-entrypoint.sh is upstream's file, kept as they ship it: shellcheck it, but don't reformat it.
 lint: ## Lint the scripts and validate the compose config
-	shellcheck -S warning uos-entrypoint.sh uos-patch-ui.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
-	shfmt -d uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh
+	shellcheck -S warning uos-entrypoint.sh uos-patch-ui.sh uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh uos-collation-refresh.sh
+	shfmt -d uos-fork-entrypoint.sh uos-healthcheck.sh uos-journal-pump.sh uos-failure-dump.sh uos-collation-refresh.sh
 	python3 -c "compile(open('uos-console-journal.py').read(), 'uos-console-journal.py', 'exec')"
 	docker $(COMPOSE) config -q
 
