@@ -17,6 +17,11 @@ row() {
 
 while read -r unit name; do
     state=$(systemctl is-active "$unit" 2> /dev/null)
+    # Network application releases that keep their data in PostgreSQL never start MongoDB
+    if [ "$unit" = unifi-mongodb ] && [ "$state" = inactive ]; then
+        row "$name" "not used" "not used"
+        continue
+    fi
     row "$name" "${state:-unknown}" active
 done << EOF
 unifi-core UniFi Core

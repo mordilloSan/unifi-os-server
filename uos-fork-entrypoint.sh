@@ -9,7 +9,7 @@ log() {
     [ ${#level} -eq 4 ] && tag=" $level "
     [ "$level" = WARN ] && color=33
     [ "$level" = ERROR ] && color=31
-    [[ ${UOS_LOG_TIMESTAMP,,} =~ ^(false|0|no|off)$ ]] || line+="$(date +%Y-%m-%dT%H:%M:%S) "
+    [[ ${UOS_LOG_TIMESTAMP,,} =~ ^(|false|0|no|off)$ ]] || line+="$(date +%Y-%m-%dT%H:%M:%S) "
     if [[ ${UOS_LOG_COLOR,,} =~ ^(false|0|no|off)$ ]]; then
         line+="[$tag]"
     else

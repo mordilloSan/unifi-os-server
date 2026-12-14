@@ -10,7 +10,7 @@
 [ -f /etc/default/uos-log ] && . /etc/default/uos-log
 
 line=""
-[[ ${UOS_LOG_TIMESTAMP,,} =~ ^(false|0|no|off)$ ]] || line+="$(date +%Y-%m-%dT%H:%M:%S) "
+[[ ${UOS_LOG_TIMESTAMP,,} =~ ^(|false|0|no|off)$ ]] || line+="$(date +%Y-%m-%dT%H:%M:%S) "
 if [[ ${UOS_LOG_COLOR,,} =~ ^(false|0|no|off)$ ]]; then
     line+="[ERROR ]"
 else
