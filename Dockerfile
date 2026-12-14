@@ -37,6 +37,11 @@ RUN for u in unifi-core unifi unifi-mongodb postgresql@ rabbitmq-server nginx; d
 # applications start. shortcut: gives up after 30 min and starts over on the next start, raise it if a
 # database is too large to reindex in that time.
 RUN printf '[Service]\nExecStartPost=-/usr/bin/timeout 30m /root/uos-collation-refresh.sh %%i\n' > /etc/systemd/system/postgresql@.service.d/uos-collation-refresh.conf
+# On a new container UniFi's restore installs the Network application version the volume was running
+# over the image's, but the boot was planned from the image's unit. Ask for unifi.service again once
+# the restore is done, so that what the restored unit needs first (unifi-init.service) is started too.
+RUN mkdir -p /etc/systemd/system/ubnt-dpkg-restore.service.d \
+    && printf '[Service]\nExecStartPost=-/bin/systemctl --no-block start unifi.service\n' > /etc/systemd/system/ubnt-dpkg-restore.service.d/uos-requeue-unifi.conf
 # Its stop job waits 20 s for the poweroff/reboot hooks of a real console. A container stop is
 # halt.target, which starts neither, so the wait only got the container killed at Docker's 10 s.
 RUN systemctl mask shutdown-hooks-holder.service
